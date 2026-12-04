@@ -1,0 +1,21 @@
+# Credentials and local configuration
+.env
+.env.*
+!.env.example
+config/*
+!config/*.example.php
+.my.cnf
+credentials.txt
+
+# Database dumps and backups
+backups/
+dumps/
+*.dump
+*.sql.txt
+*.log
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
