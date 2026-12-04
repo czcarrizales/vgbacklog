@@ -1,0 +1,7 @@
+.git
+.env
+.env.*
+config/
+database/
+backups/
+dumps/
