@@ -1,7 +1,11 @@
 <?php
 
 require __DIR__ . '/includes/auth.php';
+require __DIR__ . '/includes/layout.php';
+
 $pdo = require __DIR__ . '/includes/database.php';
+
+header('Cache-Control: no-store');
 
 $error = '';
 
@@ -11,8 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'login') {
-        $username = trim($_POST['username'] ?? '');
-        $password = $_POST['password'] ?? '';
+        $username = trim((string) ($_POST['username'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
 
         $stmt = $pdo->prepare(
             'SELECT UserID, Password
@@ -51,87 +55,180 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $user = currentUser($pdo);
 
+if (!$user) {
+    renderHeader('Log In');
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-    <title>VGBacklog</title>
-</head>
-<body>
-
-    <h1>VGBacklog</h1>
-
-    <?php if (!$user): ?>
-
+    <div class="login-panel">
         <h2>Log In</h2>
 
         <?php if ($error): ?>
-            <p style="color: red;">
-                <?= escape($error) ?>
-            </p>
+            <p class="error"><?= escape($error) ?></p>
         <?php endif; ?>
 
-        <form method="POST">
-            <input type="hidden" name="action"
-                   value="login">
+        <form method="POST" action="index.php">
+            <input type="hidden" name="action" value="login">
 
             <input type="hidden" name="csrf_token"
                    value="<?= escape(csrfToken()) ?>">
 
             <p>
-                <label>
-                    Username<br>
-                    <input type="text" name="username"
-                           autocomplete="username" required>
-                </label>
+                <label for="username">Username</label>
+                <input id="username" type="text"
+                       name="username"
+                       autocomplete="username" required>
             </p>
 
             <p>
-                <label>
-                    Password<br>
-                    <input type="password" name="password"
-                           autocomplete="current-password"
-                           required>
-                </label>
+                <label for="password">Password</label>
+                <input id="password" type="password"
+                       name="password"
+                       autocomplete="current-password"
+                       required>
             </p>
 
             <button type="submit">Log In</button>
         </form>
+    </div>
+<?php
+    renderFooter();
+    exit;
+}
 
-    <?php else: ?>
+$pages = [
+    'library' => 'My Library',
+    'catalog' => 'Game Catalog',
+    'details' => 'Game Details',
+    'profile' => 'My Profile',
+    'admin' => 'Admin Dashboard'
+];
 
-        <p>Welcome, <?= escape($user['Username']) ?>!</p>
+$page = $_GET['page']
+    ?? (isAdmin($user) ? 'admin' : 'library');
 
-        <?php if (isAdmin($user)): ?>
+if (!is_string($page) || !isset($pages[$page])) {
+    http_response_code(404);
+    renderHeader('Page Not Found', $user);
+    echo '<h2>Page not found.</h2>';
+    renderFooter();
+    exit;
+}
 
-            <h2>Admin Dashboard</h2>
+if ($page === 'admin' && !isAdmin($user)) {
+    http_response_code(403);
+    renderHeader('Access Denied', $user);
+    echo '<h2>Access denied.</h2>';
+    renderFooter();
+    exit;
+}
 
-            <p>Permission Level:
-                <?= escape($user['PermissionLevel']) ?>
-            </p>
+if ($page === 'catalog'
+    && $_SERVER['REQUEST_METHOD'] === 'POST'
+    && ($_POST['action'] ?? '') === 'add_library') {
 
-        <?php else: ?>
+    $gameId = filter_var(
+        $_POST['game_id'] ?? '',
+        FILTER_VALIDATE_INT,
+        ['options' => [
+            'min_range' => 1,
+            'max_range' => 4294967295
+        ]]
+    );
 
-            <h2>My Library</h2>
+    $platformId = filter_var(
+        $_POST['platform_id'] ?? '',
+        FILTER_VALIDATE_INT,
+        ['options' => [
+            'min_range' => 1,
+            'max_range' => 4294967295
+        ]]
+    );
 
-            <p>Regular User</p>
+    if (!$gameId || !$platformId) {
+        $_SESSION['catalog_error'] =
+            'Invalid game or platform.';
+    } else {
+        try {
+            $stmt = $pdo->prepare(
+                'CALL sp_add_library_entry(?, ?, ?, ?, ?)'
+            );
 
-        <?php endif; ?>
+            $stmt->execute([
+                $user['UserID'],
+                $gameId,
+                $platformId,
+                0,
+                null
+            ]);
 
-        <form method="POST">
-            <input type="hidden" name="action"
-                   value="logout">
+            $stmt->closeCursor();
 
-            <input type="hidden" name="csrf_token"
-                   value="<?= escape(csrfToken()) ?>">
+            header(
+                'Location: index.php?page=library',
+                true,
+                303
+            );
+            exit;
 
-            <button type="submit">Log Out</button>
-        </form>
+        } catch (PDOException $e) {
+            if (($e->errorInfo[1] ?? 0) == 1062) {
+                $_SESSION['catalog_error'] =
+                    'This game and platform are already in your library.';
+            } else {
+                $_SESSION['catalog_error'] =
+                    'Unable to add this game.';
+            }
+        }
+    }
 
-    <?php endif; ?>
+    $query = http_build_query([
+        'page' => 'catalog',
+        'q' => $_GET['q'] ?? '',
+        'platform' => $_GET['platform'] ?? 0,
+        'p' => $_GET['p'] ?? 1
+    ]);
 
-</body>
-</html>
+    header('Location: index.php?' . $query, true, 303);
+    exit;
+}
+
+if ($page === 'library') {
+    require __DIR__ . '/includes/library-actions.php';
+}
+
+if ($page === 'profile') {
+    require __DIR__ . '/includes/profile-actions.php';
+}
+
+if ($page === 'admin') {
+    require __DIR__ . '/includes/admin-actions.php';
+}
+
+renderHeader($pages[$page], $user, $page);
+
+?>
+
+<h2><?= escape($pages[$page]) ?></h2>
+
+<?php if ($page === 'admin'): ?>
+
+    <?php require __DIR__ . '/pages/admin.php'; ?>
+
+<?php elseif ($page === 'library'): ?>
+
+    <?php require __DIR__ . '/pages/library.php'; ?>
+
+<?php elseif ($page === 'catalog'): ?>
+
+    <?php require __DIR__ . '/pages/catalog.php'; ?>
+
+<?php elseif ($page === 'details'): ?>
+
+    <?php require __DIR__ . '/pages/details.php'; ?>
+
+<?php elseif ($page === 'profile'): ?>
+
+    <?php require __DIR__ . '/pages/profile.php'; ?>
+
+<?php endif; ?>
+
+<?php renderFooter(); ?>
