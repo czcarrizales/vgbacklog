@@ -35,3 +35,16 @@ SELECT
 FROM Library l
 JOIN Game g ON l.GameID = g.GameID
 JOIN Platform p ON l.PlatformID = p.PlatformID;
+
+-- Phase 4.2.3 - Library Statistics View
+CREATE VIEW vw_library_statistics AS
+SELECT
+    u.UserID,
+    COUNT(l.GameID) AS TotalEntries,
+    COUNT(DISTINCT l.GameID) AS UniqueGames,
+    COUNT(DISTINCT l.PlatformID) AS TotalPlatforms,
+    COALESCE(SUM(l.PlayTime), 0) AS TotalPlayTime,
+    MAX(l.LastTimePlayed) AS LastPlayed
+FROM User u
+LEFT JOIN Library l ON u.UserID = l.UserID
+GROUP BY u.UserID;
