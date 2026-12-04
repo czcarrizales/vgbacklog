@@ -1,6 +1,31 @@
+
 # VGBacklog
 
 A video game catalog and personal game library application for CMPS 3420 (Database Systems). Built with PHP, HTML, CSS, JavaScript and MariaDB.
+
+**Live website:** [VGBacklog on Artemis](https://artemis.cs.csub.edu/~vgbacklog/)
+
+## Application features
+
+### Regular users
+
+- Browse, search and filter the game catalog.
+- View game details, genres, platforms, publishers, development studios and associated developers.
+- Add, update and remove games from their personal library.
+- Track playtime, last played dates and library statistics.
+- Generate genre activity reports for selected date ranges and save them as PDFs.
+- View recent library activity.
+- Manage owned platforms and platform models.
+
+### Administrators
+
+Administrators have access to their own personal library and profile, as well as an Admin Dashboard for catalog management.
+
+- Level 1: Edit existing game names and Early Access status.
+- Level 2: Edit existing games and add new games with an initial platform.
+- Level 3: Access all currently implemented administrator controls.
+
+Levels 2 and 3 currently have the same GUI functionality. Catalog deletion and unrestricted database administration are not exposed in the current interface.
 
 ## Quick start
 
@@ -61,7 +86,7 @@ docker compose up --build -d
 
 Open **[http://localhost:8000](http://localhost:8000)**.
 
-The initial test page should display a successful database connection and approximately 10,000 games.
+The login page should appear. Use the regular-user or administrator demo credentials provided privately by the team. Regular users land on My Library; administrators land on Admin Dashboard.
 
 That's it! Edit files in `public/`, save, and refresh your browser to see your changes. No need to restart Docker or push to GitHub after every edit.
 
@@ -141,32 +166,121 @@ If the Artemis clone ever needs to be recreated, clone the repository into `~/vg
 ```text
 vgbacklog/
 ├── config/
-│   └── database.example.php  # Credential-free PDO configuration example
+│   └── database.example.php
 ├── database/
-│   └── schema.sql            # Reference snapshot of the existing database schema
-├── public/                   # Only these files are deployed to public_html
+│   ├── schema.sql
+│   ├── views.sql
+│   ├── procedures.sql
+│   └── triggers.sql
+├── public/
+│   ├── assets/
+│   │   └── style.css
 │   ├── includes/
-│   │   └── database.php      # Shared PDO connection for local and Artemis use
-│   └── index.php             # Application entry point
+│   │   ├── database.php
+│   │   ├── auth.php
+│   │   ├── layout.php
+│   │   ├── library-actions.php
+│   │   ├── profile-actions.php
+│   │   └── admin-actions.php
+│   ├── pages/
+│   │   ├── catalog.php
+│   │   ├── details.php
+│   │   ├── library.php
+│   │   ├── library-report.php
+│   │   ├── library-history.php
+│   │   ├── profile.php
+│   │   └── admin.php
+│   └── index.php
+├── scripts/
+│   └── create-demo-users.php
 ├── .dockerignore
-├── .env.example              # Local connection settings template
-├── .env                      # Your private file; not tracked by Git
+├── .env.example
+├── .env
 ├── .gitattributes
 ├── .gitignore
-├── compose.yaml              # Local PHP service and source-code mount
-├── deploy.sh                 # Publish public files to Artemis
-├── Dockerfile                # PHP 8.5.13 with PDO MySQL
+├── compose.yaml
+├── deploy.sh
+├── Dockerfile
 └── README.md
 ```
+
+### Important files and directories
+
+| File or directory | Purpose |
+| --- | --- |
+| `database/` | Database schema and Phase 4 SQL definitions |
+| `public/index.php` | Application entry point, login and page routing |
+| `public/includes/database.php` | Shared PDO connection for Docker and Artemis |
+| `public/includes/auth.php` | Session management, role checks and CSRF protection |
+| `public/includes/layout.php` | Shared page layout and navigation |
+| `public/includes/*-actions.php` | Server-side processing of library, profile and administrator operations |
+| `public/pages/` | Individual application pages and features |
+| `public/assets/style.css` | Shared styling and printable report formatting |
+| `scripts/create-demo-users.php` | CLI script for provisioning demo accounts; do not rerun unnecessarily |
+| `compose.yaml` | Local PHP service and source-code mount |
+| `Dockerfile` | PHP 8.5.13 environment with PDO MySQL |
+| `deploy.sh` | Publishes public application files to Artemis |
+| `.env` | Private local database connection settings; not tracked by Git |
+
+Only the contents of `public/` are deployed to `public_html`.
+
+## Database implementation
+
+The application uses all 15 database tables, including the Library_History table introduced during Phase 4.
+
+### Views
+
+- `vw_game_catalog`: Game, platform, release and publisher information.
+- `vw_user_library`: Personal library entries with readable game and platform names.
+- `vw_library_statistics`: Aggregated library statistics for each user.
+
+### Stored procedures
+
+- `sp_add_library_entry`: Adds a personal library entry.
+- `sp_update_library_entry`: Updates playtime and last played date.
+- `sp_delete_library_entry`: Removes a personal library entry.
+- `sp_genre_activity_statistics`: Generates genre statistics for a selected date range.
+
+### Triggers
+
+- `trg_library_insert`: Records new library entries.
+- `trg_library_update`: Records changes to library entries.
+- `trg_library_delete`: Records removed library entries.
+
+The triggers automatically populate `Library_History`, which is displayed in the Recent Activity section.
 
 ## Database workflow and precautions
 
 - Artemis is the shared source of truth for game data, users, libraries, views, stored procedures and triggers.
 - Docker runs the PHP application locally. It does not run a separate database or synchronize database copies.
 - `database/schema.sql` is a reference snapshot of the original 14 tables. Its logical structure was verified against Artemis; the server-specific encryption key option was removed for portability. Do not run this snapshot against the populated Artemis database.
+- The Phase 4 definitions are maintained separately in `views.sql`, `procedures.sql` and `triggers.sql`. The history table is defined in `triggers.sql`. These objects are already implemented on Artemis.
 - Keep new SQL definitions and schema changes in version-controlled SQL files. Review them with the team, apply them deliberately to Artemis, and test the results. A Git push or website deployment does not execute SQL files.
 - Coordinate database writes and structural changes. Use dedicated test accounts/records, avoid bulk destructive operations, and take a backup before significant changes. Local CRUD tests affect the same shared database as the live website.
 - Never commit real passwords, `.env`, production configuration files, full database dumps or backups to this public repository. Do not share terminal output that includes secrets. The current course-server credential arrangement is a temporary shared-host compromise, not a production security model.
+
+## Testing
+
+Check PHP files for syntax errors from the local project terminal:
+
+```bash
+docker compose exec app sh -c 'find /app/public /app/scripts -name "*.php" -exec php -l {} \;'
+```
+
+When making changes, verify the affected functionality locally before deploying.
+
+- Test regular-user and administrator authentication.
+- Verify personal library add, read, update and remove operations.
+- Check catalog searching, filtering and pagination.
+- Verify game details, including missing information.
+- Check report generation, invalid date ranges and PDF export.
+- Confirm library activity history records changes.
+- Verify platform ownership and model management.
+- Confirm administrator permissions and catalog changes.
+- Verify that regular users cannot access administrative operations.
+- Test the deployed website after publishing changes.
+
+Use dedicated demo accounts and temporary test records instead of modifying existing catalog data unnecessarily.
 
 ## Platform-specific setup
 
@@ -226,6 +340,8 @@ Use `docker compose -f compose.linux.yaml` in place of `docker compose` for subs
 | Database connection failed | Confirm the SSH tunnel is still open, check `.env`, and recreate the container if credentials changed. |
 | SSH says address already in use | Check whether an existing tunnel is already listening on port 3307. Do not open a second one unnecessarily. |
 | SSH authentication or forwarding fails | Check group account access and connectivity to Artemis; ask the team or course staff if needed. |
+| Unable to log in | Confirm you are using an application demo account, not the Artemis SSH or MariaDB credentials. |
+| Administrator controls are missing | Confirm the account has an administrator role and the appropriate permission level. |
 | Git refuses to push | Confirm collaborator access and that you are pushing your branch. |
 | Local changes do not appear on Artemis | Merge/pull the changes and run `bash deploy.sh` on Artemis. |
 
@@ -240,6 +356,6 @@ Do not paste your `.env` file or `docker compose config` output into public chat
 
 ## Technical references
 
-- [Docker Desktop networking and host.docker.internal](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
+- [Docker Desktop networking and host.docker.internal](https://docs.docker.com/desktop/features/networking/how-tos/)
 - [Docker host networking (Linux)](https://docs.docker.com/engine/network/drivers/host/)
 - [Docker Compose environment files](https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/)
