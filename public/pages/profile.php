@@ -81,6 +81,86 @@ unset(
 
 </section>
 
+<section class="feature-section appearance-section" id="appearance">
+    <h2>Appearance</h2>
+    <p class="muted">Choose a theme for your account.</p>
+    <form method="POST" action="index.php?page=profile" id="appearance-form">
+        <input type="hidden" name="action" value="save_theme">
+        <input type="hidden" name="csrf_token" value="<?= escape(csrfToken()) ?>">
+        <div class="theme-choices">
+            <?php foreach (appearanceThemes() as $key => $label): ?>
+                <label class="theme-choice">
+                    <input type="radio" name="theme" value="<?= escape($key) ?>" <?= appearanceTheme($user['Theme'] ?? null) === $key ? 'checked' : '' ?>>
+                    <span class="theme-preview" data-theme="<?= escape($key) ?>" aria-hidden="true">
+                        <span class="preview-header">VGBacklog</span>
+                        <span class="preview-cards"><i></i><i></i><i></i></span>
+                        <span class="preview-table"><i></i><i></i><i></i></span>
+                    </span>
+                    <span><?= escape($label) ?></span>
+                </label>
+            <?php endforeach; ?>
+        </div>
+        <span class="muted" id="appearance-status" aria-live="polite">Your choice saves automatically.</span>
+        <noscript><button type="submit">Save Appearance</button></noscript>
+    </form>
+    <script>
+    (function () {
+        const form = document.getElementById('appearance-form');
+        const status = document.getElementById('appearance-status');
+        const radios = Array.from(form.querySelectorAll('input[name="theme"]'));
+        let saved = form.querySelector('input[name="theme"]:checked').value;
+        let desired = saved;
+        let saving = false;
+
+        async function saveTheme() {
+            if (saving) return;
+            saving = true;
+            status.textContent = 'Saving appearance...';
+            try {
+                while (desired !== saved) {
+                    const theme = desired;
+                    const data = new FormData(form);
+                    data.set('theme', theme);
+                    data.set('response_format', 'json');
+                    const response = await fetch(form.getAttribute('action'), {
+                        method: 'POST', body: data, credentials: 'same-origin',
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    if (!response.ok || response.redirected) throw new Error('Save failed');
+                    const result = await response.json();
+                    if (!result.ok) throw new Error('Save failed');
+                    saved = theme;
+                }
+                status.textContent = 'Appearance saved.';
+            } catch (error) {
+                desired = saved;
+                document.documentElement.dataset.theme = saved;
+                radios.forEach(radio => { radio.checked = radio.value === saved; });
+                status.textContent = 'Unable to confirm appearance save. Please try again.';
+            } finally {
+                saving = false;
+            }
+        }
+
+        radios.forEach(radio => radio.addEventListener('change', function () {
+            if (!radio.checked) return;
+            desired = radio.value;
+            document.documentElement.dataset.theme = desired;
+            saveTheme();
+        }));
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            const checked = form.querySelector('input[name="theme"]:checked');
+            if (checked) {
+                desired = checked.value;
+                document.documentElement.dataset.theme = desired;
+                saveTheme();
+            }
+        });
+    })();
+    </script>
+</section>
+
 <section class="feature-section">
 
     <h2>My Platforms</h2>

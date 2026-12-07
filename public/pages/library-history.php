@@ -40,7 +40,7 @@ $history = $stmt->fetchAll();
                         <th>Game</th>
                         <th>Platform</th>
                         <th>Action</th>
-                        <th>Playtime Change</th>
+                        <th>Playtime Change (minutes)</th>
                     </tr>
                 </thead>
 

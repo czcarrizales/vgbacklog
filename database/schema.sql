@@ -1,4 +1,7 @@
 /*M!999999\- enable the sandbox mode */
+-- Reference schema for empty databases only; includes later thumbnail, theme and index changes.
+-- Do not execute against the populated shared database.
+-- Library_History is defined separately in triggers.sql.
 -- MariaDB dump 10.19  Distrib 10.11.19-MariaDB, for debian-linux-gnu (x86_64)
 --
 -- Host: localhost    Database: vgbacklog
@@ -96,6 +99,18 @@ CREATE TABLE `Game` (
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
+-- Table structure for table `Game_Thumbnail`
+--
+
+CREATE TABLE Game_Thumbnail (
+    GameID INT UNSIGNED NOT NULL,
+    Thumbnail BLOB NOT NULL,
+    PRIMARY KEY (GameID),
+    FOREIGN KEY (GameID) REFERENCES Game(GameID)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
 -- Table structure for table `Genre`
 --
 
@@ -124,6 +139,7 @@ CREATE TABLE `Library` (
   `LastTimePlayed` datetime DEFAULT NULL,
   PRIMARY KEY (`UserID`,`GameID`,`PlatformID`),
   KEY `idx_Library_GamePlatform` (`PlatformID`,`GameID`),
+  KEY `idx_Library_GameUser` (`GameID`,`UserID`),
   CONSTRAINT `fk_Library_PlayedOn` FOREIGN KEY (`PlatformID`, `GameID`) REFERENCES `Played_On` (`PlatformID`, `GameID`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_Library_User` FOREIGN KEY (`UserID`) REFERENCES `User` (`UserID`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -208,6 +224,7 @@ CREATE TABLE `User` (
   `Username` varchar(50) NOT NULL,
   `Email` varchar(254) NOT NULL,
   `DOB` date NOT NULL,
+  `Theme` enum('midnight','arcade','forest','light') NOT NULL DEFAULT 'midnight',
   PRIMARY KEY (`UserID`),
   UNIQUE KEY `uq_User_Username` (`Username`),
   UNIQUE KEY `uq_User_Email` (`Email`)

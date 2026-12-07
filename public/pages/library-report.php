@@ -71,6 +71,8 @@ if ($reportRequested) {
           class="report-form no-print">
 
         <input type="hidden" name="page" value="library">
+        <input type="hidden" name="sort" value="<?= escape($sort) ?>">
+        <input type="hidden" name="dir" value="<?= escape($direction) ?>">
         <input type="hidden" name="generate_report" value="1">
 
         <div>

@@ -9,23 +9,28 @@ A video game catalog and personal game library application for CMPS 3420 (Databa
 
 ### Regular users
 
-- Browse, search and filter the game catalog.
+- Browse, search and filter the game catalog by name, platform and multiple genres.
+- Toggle grouped game results (default) or individual platform releases; select a platform when adding a grouped game.
+- Sort catalog, library and statistics tables in either direction; missing values sort last.
+- View community game statistics, including ownership, unplayed percentage, average playtime in hours and recent activity. Filter by name, genres and numerical ranges.
+- View game cover thumbnails in the catalog, library, statistics and game details.
 - View game details, genres, platforms, publishers, development studios and associated developers.
 - Add, update and remove games from their personal library.
 - Track playtime, last played dates and library statistics.
 - Generate genre activity reports for selected date ranges and save them as PDFs.
 - View recent library activity.
 - Manage owned platforms and platform models.
+- Choose Midnight (default), Arcade, Forest or Light in Profile; preferences save automatically to the account.
 
 ### Administrators
 
 Administrators have access to their own personal library and profile, as well as an Admin Dashboard for catalog management.
 
 - Level 1: Edit existing game names and Early Access status.
-- Level 2: Edit existing games and add new games with an initial platform.
+- Level 2: Use the compact game editor to add games and platform releases, edit game and release metadata, manage genres and development studios, and upload JPEG cover images.
 - Level 3: Access all currently implemented administrator controls.
 
-Levels 2 and 3 currently have the same GUI functionality. Catalog deletion and unrestricted database administration are not exposed in the current interface.
+The editor supports live catalog matching and a separate searchable, sortable release table. New platforms, publishers and studios can be entered from the editor. Levels 2 and 3 currently have the same GUI functionality. Catalog deletion and unrestricted database administration are not exposed in the current interface.
 
 ## Quick start
 
@@ -42,7 +47,7 @@ git clone https://github.com/czcarrizales/vgbacklog.git
 cd vgbacklog
 ```
 
-Open the `vgbacklog` folder in VS Code.
+Open the `vgbacklog` folder in any editor you prefer, or work directly from a terminal. VS Code is optional.
 
 ### 3. Set up your database credentials (once)
 
@@ -78,7 +83,7 @@ You can minimize Docker Desktop, but do not quit it while developing.
 
 Keep your SSH tunnel running as well. This allows your local website to communicate securely with our shared Artemis database.
 
-Open a second terminal in VS Code and run:
+Open a second terminal in the repository root and run:
 
 ```bash
 docker compose up --build -d
@@ -169,6 +174,9 @@ vgbacklog/
 │   └── database.example.php
 ├── database/
 │   ├── schema.sql
+│   ├── add_game_thumbnail.sql
+│   ├── add_user_theme.sql
+│   ├── game_statistics_view.sql
 │   ├── views.sql
 │   ├── procedures.sql
 │   └── triggers.sql
@@ -181,15 +189,19 @@ vgbacklog/
 │   │   ├── layout.php
 │   │   ├── library-actions.php
 │   │   ├── profile-actions.php
-│   │   └── admin-actions.php
+│   │   ├── admin-actions.php
+│   │   └── table-sort.php
 │   ├── pages/
 │   │   ├── catalog.php
+│   │   ├── statistics.php
 │   │   ├── details.php
 │   │   ├── library.php
 │   │   ├── library-report.php
 │   │   ├── library-history.php
 │   │   ├── profile.php
 │   │   └── admin.php
+│   ├── admin-lookup.php
+│   ├── thumbnail.php
 │   └── index.php
 ├── scripts/
 │   └── create-demo-users.php
@@ -215,7 +227,10 @@ vgbacklog/
 | `public/includes/layout.php` | Shared page layout and navigation |
 | `public/includes/*-actions.php` | Server-side processing of library, profile and administrator operations |
 | `public/pages/` | Individual application pages and features |
-| `public/assets/style.css` | Shared styling and printable report formatting |
+| `public/assets/style.css` | Shared theme styling and printable report formatting |
+| `public/thumbnail.php` | Serves game cover BLOBs with browser cache headers |
+| `public/admin-lookup.php` | Authenticated catalog lookup for the game editor |
+| `public/includes/table-sort.php` | Shared table sorting helper |
 | `scripts/create-demo-users.php` | CLI script for provisioning demo accounts; do not rerun unnecessarily |
 | `compose.yaml` | Local PHP service and source-code mount |
 | `Dockerfile` | PHP 8.5.13 environment with PDO MySQL |
@@ -226,13 +241,14 @@ Only the contents of `public/` are deployed to `public_html`.
 
 ## Database implementation
 
-The application uses all 15 database tables, including the Library_History table introduced during Phase 4.
+The application uses 16 database tables, including `Library_History` and `Game_Thumbnail`. The latter stores JPEG cover images as BLOBs keyed by `GameID`. `User.Theme` stores account appearance preferences. Playtime is stored in minutes; community average playtime is displayed in hours. The `idx_Library_GameUser` index supports game-centric aggregation.
 
 ### Views
 
 - `vw_game_catalog`: Game, platform, release and publisher information.
 - `vw_user_library`: Personal library entries with readable game and platform names.
 - `vw_library_statistics`: Aggregated library statistics for each user.
+- `vw_game_statistics`: Community statistics per game, aggregating platform entries per user before aggregating by game; includes games without owners. Defined in `game_statistics_view.sql`.
 
 ### Stored procedures
 
@@ -253,11 +269,12 @@ The triggers automatically populate `Library_History`, which is displayed in the
 
 - Artemis is the shared source of truth for game data, users, libraries, views, stored procedures and triggers.
 - Docker runs the PHP application locally. It does not run a separate database or synchronize database copies.
-- `database/schema.sql` is a reference snapshot of the original 14 tables. Its logical structure was verified against Artemis; the server-specific encryption key option was removed for portability. Do not run this snapshot against the populated Artemis database.
-- The Phase 4 definitions are maintained separately in `views.sql`, `procedures.sql` and `triggers.sql`. The history table is defined in `triggers.sql`. These objects are already implemented on Artemis.
+- `database/schema.sql` is a reference schema for empty databases, updated with the thumbnail table, theme attribute and game-centric index. The history table remains in `triggers.sql`. Do not run this schema against the populated Artemis database.
+- The Phase 4 definitions remain in `views.sql`, `procedures.sql` and `triggers.sql`. For an empty database, install the schema, views, procedures, triggers and `game_statistics_view.sql` in that order. For an existing database, `add_game_thumbnail.sql` and `add_user_theme.sql` are separate incremental migrations; `game_statistics_view.sql` installs or replaces the community view and adds its index if missing. These changes have already been applied on Artemis; do not rerun them unnecessarily.
+- Mock data corrections were applied incrementally to the shared database rather than reimporting it. The original generator and bulk data exports are not deployment dependencies. Coordinate any further permission or business-constraint changes with the team.
 - Keep new SQL definitions and schema changes in version-controlled SQL files. Review them with the team, apply them deliberately to Artemis, and test the results. A Git push or website deployment does not execute SQL files.
 - Coordinate database writes and structural changes. Use dedicated test accounts/records, avoid bulk destructive operations, and take a backup before significant changes. Local CRUD tests affect the same shared database as the live website.
-- Never commit real passwords, `.env`, production configuration files, full database dumps or backups to this public repository. Do not share terminal output that includes secrets. The current course-server credential arrangement is a temporary shared-host compromise, not a production security model.
+- Never commit real passwords, `.env`, production configuration files, thumbnail bulk imports, mock-data migration files containing account data, full database dumps or backups to this public repository. Do not share terminal output that includes secrets. The current course-server credential arrangement is a temporary shared-host compromise, not a production security model.
 
 ## Testing
 
@@ -271,12 +288,15 @@ When making changes, verify the affected functionality locally before deploying.
 
 - Test regular-user and administrator authentication.
 - Verify personal library add, read, update and remove operations.
-- Check catalog searching, filtering and pagination.
+- Check catalog searching, genre and platform filtering, grouped and ungrouped modes, sorting and pagination.
+- Test community statistics filters, sorting and response times.
+- Verify thumbnails and browser caching (thumbnail responses specify a one-hour private cache).
+- Switch all four themes and verify account persistence and no page jump.
 - Verify game details, including missing information.
 - Check report generation, invalid date ranges and PDF export.
 - Confirm library activity history records changes.
 - Verify platform ownership and model management.
-- Confirm administrator permissions and catalog changes.
+- Confirm administrator permissions and catalog changes, including live matching, editing releases and thumbnail uploads.
 - Verify that regular users cannot access administrative operations.
 - Test the deployed website after publishing changes.
 

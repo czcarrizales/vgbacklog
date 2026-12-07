@@ -25,7 +25,7 @@ function currentUser($pdo) {
     }
 
     $stmt = $pdo->prepare(
-        'SELECT u.UserID, u.Username,
+        'SELECT u.UserID, u.Username, u.Theme,
                 a.AdminID, a.PermissionLevel
          FROM User u
          LEFT JOIN Admin a ON u.UserID = a.UserID
@@ -33,7 +33,11 @@ function currentUser($pdo) {
     );
 
     $stmt->execute([$_SESSION['user_id']]);
-    return $stmt->fetch() ?: null;
+    $user = $stmt->fetch() ?: null;
+    if ($user) {
+        rememberAppearance($user['Theme'] ?? null);
+    }
+    return $user;
 }
 
 function isAdmin($user) {
@@ -62,4 +66,27 @@ function verifyCsrf() {
         http_response_code(403);
         exit('Invalid request.');
     }
+}
+
+function appearanceThemes() {
+    return ['midnight' => 'Midnight', 'arcade' => 'Arcade', 'forest' => 'Forest', 'light' => 'Light'];
+}
+
+function appearanceTheme($value) {
+    return is_string($value) && isset(appearanceThemes()[$value]) ? $value : 'midnight';
+}
+
+
+function rememberAppearance($value) {
+    $theme = appearanceTheme($value);
+    if (($_COOKIE['vgbacklog_theme'] ?? null) === $theme) {
+        return;
+    }
+    setcookie('vgbacklog_theme', $theme, [
+        'expires' => time() + 31536000,
+        'path' => '/',
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
 }
