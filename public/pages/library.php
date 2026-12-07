@@ -5,6 +5,21 @@ if (!isset($pdo, $user) || !$user) {
     exit('Access denied.');
 }
 
+require_once __DIR__ . '/../includes/table-sort.php';
+$columns = ['GameName' => 'Game', 'PlatformName' => 'Platform', 'PlayTime' => 'Playtime (minutes)', 'LastTimePlayed' => 'Last Played'];
+[$sort, $direction] = tableSort($columns);
+$missingOrder = '';
+if (in_array($sort, ['LastTimePlayed'], true)) {
+    $missingOrder = "($sort IS NULL) ASC, ";
+}
+$order = ($sort ? $missingOrder . $sort . ' ' . strtoupper($direction) . ', ' : '') . 'GameName, PlatformName, GameID, PlatformID';
+
+$libraryQuery = ['page' => 'library', 'sort' => $sort, 'dir' => $direction];
+foreach (['generate_report', 'start_date', 'end_date'] as $key) {
+    if (is_string($_GET[$key] ?? null)) $libraryQuery[$key] = $_GET[$key];
+}
+$libraryUrl = 'index.php?' . http_build_query($libraryQuery);
+
 $stmt = $pdo->prepare(
     'SELECT *
      FROM vw_library_statistics
@@ -15,10 +30,10 @@ $stmt->execute([$user['UserID']]);
 $stats = $stmt->fetch();
 
 $stmt = $pdo->prepare(
-    'SELECT *
+    "SELECT *
      FROM vw_user_library
      WHERE UserID = ?
-     ORDER BY GameName, PlatformName'
+     ORDER BY $order"
 );
 
 $stmt->execute([$user['UserID']]);
@@ -45,28 +60,28 @@ unset(
 <div class="stats-grid">
 
     <div class="stat-card">
-        <span>Library Entries</span>
+        <span><svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 13h8"/></svg>Library Entries</span>
         <strong>
             <?= number_format($stats['TotalEntries']) ?>
         </strong>
     </div>
 
     <div class="stat-card">
-        <span>Unique Games</span>
+        <span><svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10c3 0 5 3 5 8l-3 3-4-4H9l-4 4-3-3c0-5 2-8 5-8zM7 9v5M4.5 11.5h5M16 10h.1M19 13h.1"/></svg>Unique Games</span>
         <strong>
             <?= number_format($stats['UniqueGames']) ?>
         </strong>
     </div>
 
     <div class="stat-card">
-        <span>Platforms</span>
+        <span><svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M7 21h10"/></svg>Platforms</span>
         <strong>
             <?= number_format($stats['TotalPlatforms']) ?>
         </strong>
     </div>
 
     <div class="stat-card">
-        <span>Total Playtime</span>
+        <span><svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>Total Playtime (minutes)</span>
         <strong>
             <?= number_format($stats['TotalPlayTime']) ?>
         </strong>
@@ -98,10 +113,7 @@ unset(
         <table>
             <thead>
                 <tr>
-                    <th>Game</th>
-                    <th>Platform</th>
-                    <th>Playtime</th>
-                    <th>Last Played</th>
+                    <?php foreach ($columns as $column => $label) { sortHeading($column, $label, $sort, $direction, $libraryQuery); } ?>
                     <th>Actions</th>
                 </tr>
             </thead>
@@ -123,7 +135,12 @@ unset(
                     ?>
 
                     <tr>
-                        <td><?= escape($game['GameName']) ?></td>
+                        <td>
+                            <a class="community-game" href="index.php?page=details&amp;id=<?= escape($game['GameID']) ?>">
+                                <img src="thumbnail.php?id=<?= escape($game['GameID']) ?>" alt="" width="45" height="64" loading="lazy">
+                                <span><?= escape($game['GameName']) ?></span>
+                            </a>
+                        </td>
 
                         <td><?= escape($game['PlatformName']) ?></td>
 
@@ -151,7 +168,7 @@ unset(
 
                                 <form method="POST"
                                       id="<?= escape($formId) ?>"
-                                      action="index.php?page=library">
+                                      action="<?= escape($libraryUrl) ?>">
 
                                     <input type="hidden"
                                            name="action"
@@ -176,7 +193,7 @@ unset(
                                 </form>
 
                                 <form method="POST"
-                                      action="index.php?page=library"
+                                      action="<?= escape($libraryUrl) ?>"
                                       onsubmit="return confirm('Remove this game from your library?');">
 
                                     <input type="hidden"

@@ -26,7 +26,13 @@ $direction = statsInput('dir');
 if (!isset($columns[$sort]) || !in_array($direction, ['asc', 'desc'], true)) {
     $sort = $direction = '';
 }
-$order = $sort ? "$sort " . strtoupper($direction) . ', GameName, GameID' : 'GameName, GameID';
+$missingOrder = '';
+if (in_array($sort, ['NeverPlayedPercent', 'AvgPlayTimeHours', 'AvgDaysSinceLastPlayed'], true)) {
+    $missingOrder = "($sort IS NULL) ASC, ";
+} elseif (in_array($sort, ['Genres'], true)) {
+    $missingOrder = "($sort IS NULL OR LOWER(TRIM($sort)) IN ('', 'unknown', 'n/a', 'unavailable')) ASC, ";
+}
+$order = ($sort ? $missingOrder . $sort . ' ' . strtoupper($direction) . ', ' : '') . 'GameName, GameID';
 $availableGenres = $pdo->query('SELECT DISTINCT GenreType FROM Genre ORDER BY GenreType')->fetchAll(PDO::FETCH_COLUMN);
 $requested = $_GET['genres'] ?? [];
 $genres = is_array($requested) ? array_values(array_intersect($availableGenres, array_filter($requested, 'is_string'))) : [];

@@ -75,7 +75,7 @@ try {
 
         if ($playTime === false) {
             throw new InvalidArgumentException(
-                'Playtime must be a nonnegative whole number.'
+                'Playtime (minutes) must be a nonnegative whole number.'
             );
         }
 
@@ -139,5 +139,9 @@ try {
         'Unable to modify the library entry.';
 }
 
-header('Location: index.php?page=library', true, 303);
+ $query = ['page' => 'library'];
+foreach (['sort', 'dir', 'generate_report', 'start_date', 'end_date'] as $key) {
+    if (is_string($_GET[$key] ?? null)) $query[$key] = $_GET[$key];
+}
+header('Location: index.php?' . http_build_query($query), true, 303);
 exit;

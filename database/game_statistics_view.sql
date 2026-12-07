@@ -1,4 +1,5 @@
--- Apply only if the view is not already installed. Preserve existing views.sql.
+-- Community statistics view and supporting index.
+-- Apply deliberately to install or update the view; existing Artemis database already has these objects.
 CREATE OR REPLACE VIEW vw_game_statistics AS
 SELECT
     g.GameID,
@@ -46,6 +47,6 @@ LEFT JOIN (
     GROUP BY GameID
 ) ge ON g.GameID = ge.GameID;
 
---additional index
+-- Supporting game-centric library index
 CREATE INDEX IF NOT EXISTS idx_Library_GameUser
 ON Library (GameID, UserID);

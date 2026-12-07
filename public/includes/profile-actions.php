@@ -8,11 +8,40 @@ if (!isset($pdo, $user) || !$user) {
 $action = $_POST['action'] ?? '';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST'
-    || !in_array($action, ['save_platform', 'remove_platform'], true)) {
+    || !in_array($action, ['save_platform', 'remove_platform', 'save_theme'], true)) {
     return;
 }
 
 verifyCsrf();
+
+if ($action === 'save_theme') {
+    $theme = $_POST['theme'] ?? null;
+    $json = ($_POST['response_format'] ?? '') === 'json';
+    $message = 'Appearance saved.';
+    $status = 200;
+    if (!is_string($theme) || !isset(appearanceThemes()[$theme])) {
+        $message = 'Invalid appearance theme.';
+        $status = 400;
+    } else {
+        try {
+            $stmt = $pdo->prepare('UPDATE User SET Theme = ? WHERE UserID = ?');
+            $stmt->execute([$theme, $user['UserID']]);
+            rememberAppearance($theme);
+        } catch (PDOException $e) {
+            $message = 'Unable to save appearance.';
+            $status = 500;
+        }
+    }
+    if ($json) {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => $status === 200, 'message' => $message]);
+        exit;
+    }
+    $_SESSION[$status === 200 ? 'profile_success' : 'profile_error'] = $message;
+    header('Location: index.php?page=profile#appearance', true, 303);
+    exit;
+}
 
 try {
     $platformId = filter_var(

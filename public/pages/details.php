@@ -122,6 +122,9 @@ function displayBoolean($value) {
     </a>
 </p>
 
+<div class="game-details-heading">
+    <img src="thumbnail.php?id=<?= escape($gameId) ?>" alt="Game cover" width="90" height="128">
+    <div>
 <h2><?= escape($game['Name']) ?></h2>
 
 <p>
@@ -139,6 +142,9 @@ function displayBoolean($value) {
     <?php if (!$genres): ?>
         <p>No genres recorded.</p>
     <?php endif; ?>
+</div>
+
+    </div>
 </div>
 
 <section class="feature-section">

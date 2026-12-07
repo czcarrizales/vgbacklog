@@ -185,7 +185,11 @@ if ($page === 'catalog'
         'page' => 'catalog',
         'q' => $_GET['q'] ?? '',
         'platform' => $_GET['platform'] ?? 0,
-        'p' => $_GET['p'] ?? 1
+        'genres' => is_array($_GET['genres'] ?? null) ? array_values(array_filter($_GET['genres'], 'is_string')) : [],
+        'grouped' => ($_GET['grouped'] ?? '1') === '0' ? '0' : '1',
+        'p' => $_GET['p'] ?? 1,
+        'sort' => $_GET['sort'] ?? '',
+        'dir' => $_GET['dir'] ?? ''
     ]);
 
     header('Location: index.php?' . $query, true, 303);
