@@ -4,6 +4,7 @@ function renderHeader($title, $user = null, $page = '') {
     $links = [
         'library' => 'My Library',
         'catalog' => 'Catalog',
+        'statistics' => 'Statistics',
         'profile' => 'Profile'
     ];
 

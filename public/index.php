@@ -97,6 +97,7 @@ if (!$user) {
 $pages = [
     'library' => 'My Library',
     'catalog' => 'Game Catalog',
+    'statistics' => 'Game Statistics',
     'details' => 'Game Details',
     'profile' => 'My Profile',
     'admin' => 'Admin Dashboard'
@@ -220,6 +221,10 @@ renderHeader($pages[$page], $user, $page);
 <?php elseif ($page === 'catalog'): ?>
 
     <?php require __DIR__ . '/pages/catalog.php'; ?>
+
+<?php elseif ($page === 'statistics'): ?>
+
+    <?php require __DIR__ . '/pages/statistics.php'; ?>
 
 <?php elseif ($page === 'details'): ?>
 
